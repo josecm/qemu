@@ -1251,7 +1251,7 @@ static int get_spmp_perm(CPURISCVState *env, int *prot, hwaddr addr,
     if ((env->virt_enabled && hgatp == VM_1_10_MBARE) ||
         (!env->virt_enabled && satp == VM_1_10_MBARE)) 
     {
-        if (!spmp_hart_has_privs(env, addr, size, 1 << access_type, &spmp_priv, mode)) {
+        if (!spmp_hart_has_privs(env, addr, size, 1 << access_type, &spmp_priv, mode, env->virt_enabled)) {
             *prot = 0;
             return TRANSLATE_SPMP_FAIL;
         }

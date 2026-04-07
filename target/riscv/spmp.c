@@ -170,11 +170,11 @@ static uint64_t vspmp_get_spmpswitch(CPURISCVState *env)
 /*
  * Check if the address has required RWX privs when no SPMP entry is matched.
  */
-static bool spmp_hart_has_privs_default(bool extension_present, spmp_priv_t *allowed_privs, target_ulong mode)
+static bool spmp_hart_has_privs_default(bool extension_present, spmp_priv_t *allowed_privs, target_ulong mode, bool stage2)
 {
     bool ret;
     
-    if ((!extension_present) || !(mode == PRV_U)) {
+    if ((!extension_present) || !(mode == PRV_U || stage2)) {
         /*
          * The SPMP proposal states three circumstances that the access is allowed:
          * 1. The HW does not implement any SPMP entry.
@@ -197,7 +197,7 @@ static bool spmp_hart_has_privs_default(bool extension_present, spmp_priv_t *all
 }
 
 static int spmp_evaluate_entries(spmp_op_t* op, target_ulong addr,
-    target_ulong size, spmp_priv_t privs, spmp_priv_t *allowed_privs, target_ulong mode)
+    target_ulong size, spmp_priv_t privs, spmp_priv_t *allowed_privs, target_ulong mode, bool stage2)
 { 
     bool spmpswitch_en;
     uint8_t s, e;
@@ -239,8 +239,8 @@ static int spmp_evaluate_entries(spmp_op_t* op, target_ulong addr,
                 *   S mode access, with SUM not set, and UMODE set.
                 *   U mode access, with UMODE not set.
                 */
-                if((mode == PRV_S && !op->mstatus && (op->table->spmp[i].cfg_reg & SPMP_UMODE)) ||
-                  (mode == PRV_U && !(op->table->spmp[i].cfg_reg & SPMP_UMODE))) {
+                if(((!stage2 && mode == PRV_S) && !op->mstatus && (op->table->spmp[i].cfg_reg & SPMP_UMODE)) ||
+                  ((stage2 || mode == PRV_U) && !(op->table->spmp[i].cfg_reg & SPMP_UMODE))) {
                     *allowed_privs = 0;
                 }
                 /*  
@@ -432,21 +432,21 @@ bool vspmp_hart_has_privs(CPURISCVState *env, target_ulong addr,
 
     /* Short cut if no rules */
     if (env->vspmp_state.num_active_rules == 0) {
-        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode);
+        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode, false);
     }
 
-    ret = spmp_evaluate_entries(&op, addr, size, privs, allowed_privs, mode);
+    ret = spmp_evaluate_entries(&op, addr, size, privs, allowed_privs, mode, false);
 
     // No entry matched
     if(ret == -1)
-        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode);
+        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode, false);
 
     return ret;
 }
 
 bool spmp_hart_has_privs(CPURISCVState *env, target_ulong addr,
     target_ulong size, spmp_priv_t privs, spmp_priv_t *allowed_privs,
-    target_ulong mode)
+    target_ulong mode, bool stage2)
 {
     int ret;
     spmp_op_t op = {&(env->spmp_state), (env->mstatus & MSTATUS_SUM), spmp_get_spmpswitch(env)};
@@ -459,14 +459,14 @@ bool spmp_hart_has_privs(CPURISCVState *env, target_ulong addr,
 
     /* Short cut if no rules */
     if (env->spmp_state.num_active_rules == 0) {
-        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->spmp, allowed_privs, mode);
+        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->spmp, allowed_privs, mode, stage2);
     }
 
-    ret = spmp_evaluate_entries(&op, addr, size, privs, allowed_privs, mode);
+    ret = spmp_evaluate_entries(&op, addr, size, privs, allowed_privs, mode, stage2);
 
     // No entry matched
     if(ret == -1)
-        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->spmp, allowed_privs, mode);
+        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->spmp, allowed_privs, mode, stage2);
 
     return ret;
 }

@@ -79,7 +79,7 @@ void hspmpswitch_csr_write(CPURISCVState *env, uint64_t new_val);
 
 bool spmp_hart_has_privs(CPURISCVState *env, target_ulong addr,
     target_ulong size, spmp_priv_t privs, spmp_priv_t *allowed_privs,
-    target_ulong mode);
+    target_ulong mode, bool stage2);
 int spmp_priv_to_page_prot(spmp_priv_t spmp_priv);
 void spmp_unlock_entries(CPURISCVState *env);
 
