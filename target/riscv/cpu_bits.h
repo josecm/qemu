@@ -279,9 +279,9 @@
 #define CSR_HENVCFGH        0x61A
 
 /* Hypervisor SPMP */
-#define CSR_HSPMPSWITCH     0x682
-#define CSR_HSPMPSWITCHH    0x683
-#define CSR_HSPMPDELEG      0x681
+#define CSR_HSPMPSWITCH     0x683
+#define CSR_HSPMPSWITCHH    0x693
+#define CSR_HSPMPDELEG      0x616
 
 /* Hypervisor state CSRs */
 #define CSR_HSTATEEN0       0x60C
@@ -304,8 +304,8 @@
 #define CSR_VSIP            0x244
 #define CSR_VSATP           0x280
 
-#define CSR_VSPMPSWITCH     0xA50
-#define CSR_VSPMPSWITCHH    0xA51
+#define CSR_VSPMPSWITCH     0x283
+#define CSR_VSPMPSWITCHH    0x293
 
 /* Sstc virtual CSRs */
 #define CSR_VSTIMECMP       0x24D
@@ -397,11 +397,11 @@
 #define CSR_PMPADDR14       0x3be
 #define CSR_PMPADDR15       0x3bf
 
-#define CSR_MPMPDELEG       0x3c0
+#define CSR_MPMPDELEG       0x316
 
 /* S-mode Physical Memory Protection (SPMP) */
-#define CSR_SPMPSWITCH       0x550
-#define CSR_SPMPSWITCHH      0x551
+#define CSR_SPMPSWITCH       0x183
+#define CSR_SPMPSWITCHH      0x193
 
 /* RNMI */
 #define CSR_MNSCRATCH       0x740
