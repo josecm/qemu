@@ -1988,6 +1988,8 @@ bool riscv_cpu_tlb_fill(CPUState *cs, vaddr address, int size,
                         qemu_log_mask(CPU_LOG_SPMP,
                                 "SPMP Check failed with SPMP address=" HWADDR_FMT_plx " access_type=%d and mode %d \n", pa, access_type, mode);
                         spmp_violation = true;
+                        if (env->virt_enabled) 
+                            env->guest_phys_fault_addr = address >> 2;
                     }
                 }
 
