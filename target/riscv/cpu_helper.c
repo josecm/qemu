@@ -1992,7 +1992,7 @@ bool riscv_cpu_tlb_fill(CPUState *cs, vaddr address, int size,
                 }
 
                 /* Only apply checks when the SPMP passed */
-                if (ret != TRANSLATE_SPMP_FAIL || ret != TRANSLATE_VSPMP_FAIL) {
+                if (ret != TRANSLATE_SPMP_FAIL && ret != TRANSLATE_VSPMP_FAIL) {
                     ret = get_physical_address_pmp(env, &prot_pmp, pa,
                                                 size, access_type, mode);
                     tlb_size = pmp_get_tlb_size(env, pa);
