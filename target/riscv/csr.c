@@ -5390,6 +5390,11 @@ static RISCVException rmw_hspmpdeleg(CPURISCVState *env, int csrno,
     return RISCV_EXCP_NONE;
 }
 
+/* Forward declaration — rmw_vspmpswitch64 is defined later in this file. */
+static RISCVException rmw_vspmpswitch64(CPURISCVState *env, int csrno,
+                                    uint64_t *ret_val,
+                                    uint64_t new_val, uint64_t wr_mask);
+
 static RISCVException rmw_spmpswitch64(CPURISCVState *env, int csrno,
                                     uint64_t *ret_val,
                                     uint64_t new_val, uint64_t wr_mask)

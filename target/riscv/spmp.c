@@ -232,15 +232,21 @@ static int spmp_evaluate_entries(spmp_op_t* op, target_ulong addr,
              * If the SPMP entry is not off, spmpswitch bit is set, and the address is in range,
              * do the priv check
              */
-            // Shared not set 
+            // Shared not set
             if(!(op->table->spmp[i].cfg_reg & SPMP_SHARED)) {
-                /*  
-                *   Deny if:
-                *   S mode access, with SUM not set, and UMODE set.
-                *   U mode access, with UMODE not set.
-                */
-                if(((!stage2 && mode == PRV_S) && !op->mstatus && (op->table->spmp[i].cfg_reg & SPMP_UMODE)) ||
-                  ((stage2 || mode == PRV_U) && !(op->table->spmp[i].cfg_reg & SPMP_UMODE))) {
+                /*
+                 * A UMODE=1 entry grants U-mode access and is invisible to
+                 * S-mode: S-mode simply skips over it (no match) to reach the
+                 * next entry or the default-allow path.  Denying here is wrong
+                 * and inconsistent with hardware behaviour (e.g. CVA6).
+                 *
+                 * U mode access with UMODE not set: deny (entry not for U-mode).
+                 */
+                if((!stage2 && mode == PRV_S) && (op->table->spmp[i].cfg_reg & SPMP_UMODE)) {
+                    /* S-mode: UMODE entry is not applicable — skip it */
+                    continue;
+                }
+                if((stage2 || mode == PRV_U) && !(op->table->spmp[i].cfg_reg & SPMP_UMODE)) {
                     *allowed_privs = 0;
                 }
                 /*  
@@ -407,10 +413,11 @@ static void spmp_unlock_entries_common(spmp_table_t *instance)
 static void spmpswitch_csr_write_common(spmp_table_t *instance, uint64_t new_val)
 {
     uint64_t mask = (instance->num_deleg_rules == MAX_RISCV_SPMPS) ? ~0ULL : ((1ULL << instance->num_deleg_rules) - 1);
-    
-    // If the rule is locked, the bit cannot be changed
-    instance->spmpswitch = (instance->spmpswitch & instance->locked_rules) | (new_val & ~instance->locked_rules);
-    instance->spmpswitch &= mask;
+
+    /* The lock bit (L=1) in an entry's cfg makes cfg/addr read-only, but it
+     * must NOT prevent the corresponding switch bit from being toggled.
+     * Enabling/disabling a locked entry via spmpswitch is always permitted. */
+    instance->spmpswitch = new_val & mask;
 }
 
 /*
@@ -424,15 +431,18 @@ bool vspmp_hart_has_privs(CPURISCVState *env, target_ulong addr,
     int ret;
     spmp_op_t op = {&(env->vspmp_state), env->vsstatus & MSTATUS_SUM, vspmp_get_spmpswitch(env)};
 
-    /* Short cut for M-mode and HS access*/
-    if (mode == PRV_M || (mode == PRV_S && !env->virt_enabled)) {
-		*allowed_privs = SPMP_READ | SPMP_WRITE | SPMP_EXEC;
-		return true;
-	}
+    /* Short cut for M-mode, HS-mode, and VS-mode (guest kernel).
+     * The guest's vsPMP (vspmpen) only restricts VU-mode (guest user mode).
+     * VS-mode (S-mode with virt_enabled) is the guest kernel and must never
+     * be restricted by its own vsPMP — only the hypervisor's hspmpen applies. */
+    if (mode == PRV_M || mode == PRV_S) {
+        *allowed_privs = SPMP_READ | SPMP_WRITE | SPMP_EXEC;
+        return true;
+    }
 
     /* Short cut if no rules */
     if (env->vspmp_state.num_active_rules == 0) {
-        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode, false);
+            return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode, false);
     }
 
     ret = spmp_evaluate_entries(&op, addr, size, privs, allowed_privs, mode, false);
