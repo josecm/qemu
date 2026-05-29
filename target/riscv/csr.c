@@ -5394,6 +5394,13 @@ static RISCVException rmw_spmpswitch64(CPURISCVState *env, int csrno,
                                     uint64_t *ret_val,
                                     uint64_t new_val, uint64_t wr_mask)
 {
+    /* When in VS-mode, spmpen (0x183) accesses the guest's virtual switch
+     * register (vspmpswitch/env->vspmp_state.spmpswitch), not the HS-mode one.
+     * CVA6 hardware redirects this automatically; QEMU must do it explicitly. */
+    if (env->virt_enabled) {
+        return rmw_vspmpswitch64(env, csrno, ret_val, new_val, wr_mask);
+    }
+
     uint64_t new_spmpswitch = (env->spmp_state.spmpswitch & ~wr_mask) | (new_val & wr_mask);
     
     if (env->spmp_state.num_deleg_rules == 0){
