@@ -243,13 +243,20 @@ static int spmp_evaluate_entries(spmp_op_t* op, target_ulong addr,
                   ((stage2 || mode == PRV_U) && !(op->table->spmp[i].cfg_reg & SPMP_UMODE))) {
                     *allowed_privs = 0;
                 }
-                /*  
+                /*
                 *   EnforceNoX if:
                 *   S mode access, with SUM set, and UMODE set.
-                * 
+                *
+                *   Only for non-stage2 (native S/U) accesses.  Under stage2
+                *   (V=1, hgatp=Bare) the spec says the encoding is "consistent
+                *   with U=1, applied to VS/VU" -- i.e. a U=1 entry Enforces full
+                *   RWX for both VS and VU, with no SUM/EnforceNoX downgrade.
+                *   Applying EnforceNoX here would wrongly strip execute from VS
+                *   guest code whenever the guest sets SUM.
+                *
                 *   Note: The specification has the table in RWX, the oposite of the order in the cfg reg.
                 */
-                else if (mode == PRV_S && op->mstatus && (op->table->spmp[i].cfg_reg & SPMP_UMODE)){
+                else if (!stage2 && mode == PRV_S && op->mstatus && (op->table->spmp[i].cfg_reg & SPMP_UMODE)){
                     switch (spmp_operation) {
                         case 0:
                         case 2:
