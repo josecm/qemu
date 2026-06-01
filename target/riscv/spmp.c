@@ -422,17 +422,24 @@ bool vspmp_hart_has_privs(CPURISCVState *env, target_ulong addr,
     target_ulong mode)
 {
     int ret;
-    spmp_op_t op = {&(env->vspmp_state), env->vsstatus & MSTATUS_SUM, vspmp_get_spmpswitch(env)};
+    /*
+     * vspmp checks only run while V=1.  QEMU keeps the *active* VS-mode status
+     * (SUM/MXR/...) in env->mstatus during V=1 (riscv_cpu_swap_hypervisor_regs
+     * swaps it out to env->vsstatus only on the way down to HS/V=0).  So the
+     * effective SUM for a VS-mode access is env->mstatus.SUM, NOT env->vsstatus
+     * (which currently holds the swapped-out HS backup).
+     */
+    spmp_op_t op = {&(env->vspmp_state), env->mstatus & MSTATUS_SUM, vspmp_get_spmpswitch(env)};
 
-    /* Short cut for M-mode and HS access*/
+    /* Short cut for M-mode and HS access */
     if (mode == PRV_M || (mode == PRV_S && !env->virt_enabled)) {
-		*allowed_privs = SPMP_READ | SPMP_WRITE | SPMP_EXEC;
-		return true;
-	}
+        *allowed_privs = SPMP_READ | SPMP_WRITE | SPMP_EXEC;
+        return true;
+    }
 
     /* Short cut if no rules */
     if (env->vspmp_state.num_active_rules == 0) {
-        return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode, false);
+            return spmp_hart_has_privs_default(riscv_cpu_cfg(env)->ext_ssvspmp, allowed_privs, mode, false);
     }
 
     ret = spmp_evaluate_entries(&op, addr, size, privs, allowed_privs, mode, false);
