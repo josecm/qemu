@@ -5644,7 +5644,9 @@ static int rmw_xireg_vspmp(CPURISCVState *env, int csrno,
             if(val) {
                 *val = vspmpaddr_csr_read(env, index);
             }
-            vspmpaddr_csr_write(env, index, new_val & wr_mask, s_mode_access);
+            if(wr_mask) {
+                vspmpaddr_csr_write(env, index, new_val & wr_mask, s_mode_access);
+            }
             break;
         
         case CSR_VSIREG2:
@@ -5658,7 +5660,9 @@ static int rmw_xireg_vspmp(CPURISCVState *env, int csrno,
                 *val = vspmpcfg_csr_read(env, index);
             }
 
-            vspmpcfg_csr_write(env, index, new_val & wr_mask, s_mode_access);
+            if(wr_mask) {
+                vspmpcfg_csr_write(env, index, new_val & wr_mask, s_mode_access);
+            }
             break;
         default: 
             return RISCV_EXCP_ILLEGAL_INST;
